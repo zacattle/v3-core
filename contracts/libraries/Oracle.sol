@@ -41,9 +41,9 @@ library Oracle {
         return
             Observation({
                 blockTimestamp: blockTimestamp,
-                tickCumulative: last.tickCumulative + int56(tick) * delta,
+                tickCumulative: last.tickCumulative + int56(tick) * delta, //时间加权tick累计值
                 secondsPerLiquidityCumulativeX128: last.secondsPerLiquidityCumulativeX128 +
-                    ((uint160(delta) << 128) / (liquidity > 0 ? liquidity : 1)),
+                    ((uint160(delta) << 128) / (liquidity > 0 ? liquidity : 1)), //每单位流动性需要的秒数，数值越大表示单位流动性需要的时间越长，说明流动性相对不足
                 initialized: true
             });
     }
@@ -92,9 +92,10 @@ library Oracle {
         Observation memory last = self[index];
 
         // early return if we've already written an observation this block
+        // 如果已经写入了该块的观察点，则直接返回
         if (last.blockTimestamp == blockTimestamp) return (index, cardinality);
 
-        // if the conditions are right, we can bump the cardinality
+        // if the conditions are right, we can bump the cardinality 扩容+1
         if (cardinalityNext > cardinality && index == (cardinality - 1)) {
             cardinalityUpdated = cardinalityNext;
         } else {
@@ -239,7 +240,7 @@ library Oracle {
     /// @param liquidity The current in-range pool liquidity
     /// @param cardinality The number of populated elements in the oracle array
     /// @return tickCumulative The tick * time elapsed since the pool was first initialized, as of `secondsAgo`  tick 的时间加权累积值
-    /// @return secondsPerLiquidityCumulativeX128 The time elapsed / max(1, liquidity) since the pool was first initialized, as of `secondsAgo` 
+    /// @return secondsPerLiquidityCumulativeX128 The time elapsed / max(1, liquidity) since the pool was first initialized, as of `secondsAgo`
     /// 流动性的倒数的时间加权累积值
     function observeSingle(
         Observation[65535] storage self,

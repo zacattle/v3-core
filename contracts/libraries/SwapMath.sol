@@ -85,9 +85,11 @@ library SwapMath {
         }
 
         if (exactIn && sqrtRatioNextX96 != sqrtRatioTargetX96) {
+            // amountRemaining全部消耗掉
             // we didn't reach the target, so take the remainder of the maximum input as fee
             feeAmount = uint256(amountRemaining) - amountIn;
         } else {
+            // amountRemaining部分消耗掉
             feeAmount = FullMath.mulDivRoundingUp(amountIn, feePips, 1e6 - feePips);
         }
     }

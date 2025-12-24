@@ -38,7 +38,7 @@ contract UniswapV3Pool is IUniswapV3Pool, NoDelegateCall {
     using Position for Position.Info;
     using Oracle for Oracle.Observation[65535]; // 固定大小数组，循环覆盖旧数据
 
-    /// @inheritdoc IUniswapV3PoolImmutables
+    /// @inheritdoc IUniswapV3PoolImmutables 工厂合约
     address public immutable override factory;
     /// @inheritdoc IUniswapV3PoolImmutables
     address public immutable override token0;
@@ -47,16 +47,16 @@ contract UniswapV3Pool is IUniswapV3Pool, NoDelegateCall {
     /// @inheritdoc IUniswapV3PoolImmutables
     uint24 public immutable override fee;
 
-    /// @inheritdoc IUniswapV3PoolImmutables
+    /// @inheritdoc IUniswapV3PoolImmutables 间隙
     int24 public immutable override tickSpacing;
 
     /// @inheritdoc IUniswapV3PoolImmutables 两个tick之间的最大流动性
     uint128 public immutable override maxLiquidityPerTick;
 
     struct Slot0 {
-        // the current price
+        // the current price 当前价格
         uint160 sqrtPriceX96;
-        // the current tick
+        // the current tick 当前tick
         int24 tick;
         // the most-recently updated index of the observations array
         uint16 observationIndex;
@@ -72,7 +72,7 @@ contract UniswapV3Pool is IUniswapV3Pool, NoDelegateCall {
         // whether the pool is locked
         bool unlocked;
     }
-    /// @inheritdoc IUniswapV3PoolState
+    /// @inheritdoc IUniswapV3PoolState //当前状态
     Slot0 public override slot0;
 
     /// @inheritdoc IUniswapV3PoolState
@@ -80,29 +80,30 @@ contract UniswapV3Pool is IUniswapV3Pool, NoDelegateCall {
     /// @inheritdoc IUniswapV3PoolState
     uint256 public override feeGrowthGlobal1X128;
 
-    // accumulated protocol fees in token0/token1 units
+    // accumulated protocol fees in token0/token1 units  开发者服务费（从手续费中抽取）
     struct ProtocolFees {
         uint128 token0;
         uint128 token1;
     }
-    /// @inheritdoc IUniswapV3PoolState
+    /// @inheritdoc IUniswapV3PoolState 开发者服务费（从手续费中抽取）
     ProtocolFees public override protocolFees;
 
-    /// @inheritdoc IUniswapV3PoolState
+    /// @inheritdoc IUniswapV3PoolState 该池当前可用的范围内的流动性
     uint128 public override liquidity;
 
-    /// @inheritdoc IUniswapV3PoolState
+    /// @inheritdoc IUniswapV3PoolState tick数组
     mapping(int24 => Tick.Info) public override ticks;
-    /// @inheritdoc IUniswapV3PoolState
+    /// @inheritdoc IUniswapV3PoolState tick状态bitmap
     mapping(int16 => uint256) public override tickBitmap;
-    /// @inheritdoc IUniswapV3PoolState
+    /// @inheritdoc IUniswapV3PoolState 用户仓位信息
     mapping(bytes32 => Position.Info) public override positions;
-    /// @inheritdoc IUniswapV3PoolState
+    /// @inheritdoc IUniswapV3PoolState 观察点集合
     Oracle.Observation[65535] public override observations;
 
     /// @dev Mutually exclusive reentrancy protection into the pool to/from a method. This method also prevents entrance
     /// to a function before the pool is initialized. The reentrancy guard is required throughout the contract because
     /// we use balance checks to determine the payment status of interactions such as mint, swap and flash.
+    // 防止重入锁
     modifier lock() {
         require(slot0.unlocked, 'LOK');
         slot0.unlocked = false;
@@ -111,6 +112,7 @@ contract UniswapV3Pool is IUniswapV3Pool, NoDelegateCall {
     }
 
     /// @dev Prevents calling a function from anyone except the address returned by IUniswapV3Factory#owner()
+    // 仅允许工厂合约的所有者owner调用
     modifier onlyFactoryOwner() {
         require(msg.sender == IUniswapV3Factory(factory).owner());
         _;
@@ -120,7 +122,7 @@ contract UniswapV3Pool is IUniswapV3Pool, NoDelegateCall {
         int24 _tickSpacing;
         (factory, token0, token1, fee, _tickSpacing) = IUniswapV3PoolDeployer(msg.sender).parameters();
         tickSpacing = _tickSpacing;
-
+        // 设置相邻tick之间的最大流动性
         maxLiquidityPerTick = Tick.tickSpacingToMaxLiquidityPerTick(_tickSpacing);
     }
 
@@ -137,7 +139,7 @@ contract UniswapV3Pool is IUniswapV3Pool, NoDelegateCall {
         return uint32(block.timestamp); // truncation is desired
     }
 
-    /// @dev Get the pool's balance of token0 得到当前池的token0余额
+    /// @dev Get the pool's balance of token0 得到当前池合约的token0余额
     /// @dev This function is gas optimized to avoid a redundant extcodesize check in addition to the returndatasize
     /// check
     function balance0() private view returns (uint256) {
@@ -148,7 +150,7 @@ contract UniswapV3Pool is IUniswapV3Pool, NoDelegateCall {
         return abi.decode(data, (uint256));
     }
 
-    /// @dev Get the pool's balance of token1 得到当前池的token1余额
+    /// @dev Get the pool's balance of token1 得到当前池合约的token1余额
     /// @dev This function is gas optimized to avoid a redundant extcodesize check in addition to the returndatasize
     /// check
     function balance1() private view returns (uint256) {
@@ -242,6 +244,7 @@ contract UniswapV3Pool is IUniswapV3Pool, NoDelegateCall {
     }
 
     /// @inheritdoc IUniswapV3PoolDerivedState
+    //  返回指定数组secondsAgos的时间之前的tick累积值和每单位流动性的累积值的多个观察点数组
     function observe(
         uint32[] calldata secondsAgos
     )
@@ -276,13 +279,13 @@ contract UniswapV3Pool is IUniswapV3Pool, NoDelegateCall {
             emit IncreaseObservationCardinalityNext(observationCardinalityNextOld, observationCardinalityNextNew);
     }
 
-    /// @inheritdoc IUniswapV3PoolActions
+    /// @inheritdoc IUniswapV3PoolActions 数据初始化
     /// @dev not locked because it initializes unlocked
     function initialize(uint160 sqrtPriceX96) external override {
         require(slot0.sqrtPriceX96 == 0, 'AI');
 
         int24 tick = TickMath.getTickAtSqrtRatio(sqrtPriceX96);
-
+        //返回值(1,1)
         (uint16 cardinality, uint16 cardinalityNext) = observations.initialize(_blockTimestamp());
 
         slot0 = Slot0({
@@ -332,6 +335,8 @@ contract UniswapV3Pool is IUniswapV3Pool, NoDelegateCall {
             if (_slot0.tick < params.tickLower) {
                 // current tick is below the passed range; liquidity can only become in range by crossing from left to
                 // right, when we'll need _more_ token0 (it's becoming more valuable) so user must provide it
+                // 当前价格在tickLower的左边，也就是不在用户设置价格区间，也就是不提供流动性，只有价格涨到tickLower时，需要提供token0，就可以了，
+                // 随着价格向右移动,在价格区间内，资产会转变为包含token0和token1
                 amount0 = SqrtPriceMath.getAmount0Delta(
                     TickMath.getSqrtRatioAtTick(params.tickLower),
                     TickMath.getSqrtRatioAtTick(params.tickUpper),
@@ -350,7 +355,7 @@ contract UniswapV3Pool is IUniswapV3Pool, NoDelegateCall {
                     _slot0.observationCardinality,
                     _slot0.observationCardinalityNext
                 );
-
+                //
                 amount0 = SqrtPriceMath.getAmount0Delta(
                     _slot0.sqrtPriceX96,
                     TickMath.getSqrtRatioAtTick(params.tickUpper),
@@ -375,7 +380,7 @@ contract UniswapV3Pool is IUniswapV3Pool, NoDelegateCall {
         }
     }
 
-    /// @dev Gets and updates a position with the given liquidity delta 通过流动性增量得到或者更新一个位置
+    /// @dev Gets and updates a position with the given liquidity delta 通过流动性增量 得到或者更新一个位置
     /// @param owner the owner of the position
     /// @param tickLower the lower tick of the position's tick range
     /// @param tickUpper the upper tick of the position's tick range
@@ -401,9 +406,9 @@ contract UniswapV3Pool is IUniswapV3Pool, NoDelegateCall {
                 time,
                 0,
                 slot0.tick,
-                slot0.observationIndex,
+                slot0.observationIndex, //初始为0
                 liquidity,
-                slot0.observationCardinality
+                slot0.observationCardinality //初始为1
             );
 
             flippedLower = ticks.update(
@@ -460,7 +465,7 @@ contract UniswapV3Pool is IUniswapV3Pool, NoDelegateCall {
         }
     }
 
-    /// @inheritdoc IUniswapV3PoolActions
+    /// @inheritdoc IUniswapV3PoolActions 添加流动性
     /// @dev noDelegateCall is applied indirectly via _modifyPosition
     function mint(
         address recipient,
@@ -479,7 +484,7 @@ contract UniswapV3Pool is IUniswapV3Pool, NoDelegateCall {
             })
         );
 
-        amount0 = uint256(amount0Int);
+        amount0 = uint256(amount0Int); //用户需要注入的token0数量
         amount1 = uint256(amount1Int);
 
         uint256 balance0Before;
@@ -493,7 +498,7 @@ contract UniswapV3Pool is IUniswapV3Pool, NoDelegateCall {
         emit Mint(msg.sender, recipient, tickLower, tickUpper, amount, amount0, amount1);
     }
 
-    /// @inheritdoc IUniswapV3PoolActions
+    /// @inheritdoc IUniswapV3PoolActions 提取当前应得但未提取的代币数量，移除流动性操作burn方法得到token也会保存在这里 通过该方法提取
     function collect(
         address recipient,
         int24 tickLower,
@@ -519,7 +524,7 @@ contract UniswapV3Pool is IUniswapV3Pool, NoDelegateCall {
         emit Collect(msg.sender, recipient, tickLower, tickUpper, amount0, amount1);
     }
 
-    /// @inheritdoc IUniswapV3PoolActions
+    /// @inheritdoc IUniswapV3PoolActions 移除流动性 金额：amount
     /// @dev noDelegateCall is applied indirectly via _modifyPosition
     function burn(
         int24 tickLower,
@@ -549,7 +554,7 @@ contract UniswapV3Pool is IUniswapV3Pool, NoDelegateCall {
     }
 
     struct SwapCache {
-        // the protocol fee for the input token
+        // the protocol fee for the input token 开发者收取的服务费
         uint8 feeProtocol;
         // liquidity at the beginning of the swap
         uint128 liquidityStart;
@@ -565,17 +570,17 @@ contract UniswapV3Pool is IUniswapV3Pool, NoDelegateCall {
 
     // the top level state of the swap, the results of which are recorded in storage at the end
     struct SwapState {
-        // the amount remaining to be swapped in/out of the input/output asset
+        // the amount remaining to be swapped in/out of the input/output asset 想要得到或者兑换的资产数量
         int256 amountSpecifiedRemaining;
-        // the amount already swapped out/in of the output/input asset
+        // the amount already swapped out/in of the output/input asset // 已得到或者兑换出的资产数量
         int256 amountCalculated;
         // current sqrt(price)
         uint160 sqrtPriceX96;
         // the tick associated with the current price
         int24 tick;
-        // the global fee growth of the input token
+        // the global fee growth of the input token 全局手续费
         uint256 feeGrowthGlobalX128;
-        // amount of input token paid as protocol fee
+        // amount of input token paid as protocol fee 开发者收取的服务费（在手续费中扣除）
         uint128 protocolFee;
         // the current liquidity in range
         uint128 liquidity;
@@ -594,7 +599,7 @@ contract UniswapV3Pool is IUniswapV3Pool, NoDelegateCall {
         uint256 amountIn;
         // how much is being swapped out
         uint256 amountOut;
-        // how much fee is being paid in
+        // how much fee is being paid in 手续费
         uint256 feeAmount;
     }
 
@@ -606,11 +611,13 @@ contract UniswapV3Pool is IUniswapV3Pool, NoDelegateCall {
         uint160 sqrtPriceLimitX96,
         bytes calldata data
     ) external override noDelegateCall returns (int256 amount0, int256 amount1) {
+        // 校验要兑换的金额不能为0
         require(amountSpecified != 0, 'AS');
 
         Slot0 memory slot0Start = slot0;
 
         require(slot0Start.unlocked, 'LOK');
+        //zeroForOne 价格下降，
         require(
             zeroForOne
                 ? sqrtPriceLimitX96 < slot0Start.sqrtPriceX96 && sqrtPriceLimitX96 > TickMath.MIN_SQRT_RATIO
@@ -646,7 +653,7 @@ contract UniswapV3Pool is IUniswapV3Pool, NoDelegateCall {
             StepComputations memory step;
 
             step.sqrtPriceStartX96 = state.sqrtPriceX96;
-
+            // 沿着价格变动的方向，得到下一个可用的tick
             (step.tickNext, step.initialized) = tickBitmap.nextInitializedTickWithinOneWord(
                 state.tick,
                 tickSpacing,
@@ -675,6 +682,7 @@ contract UniswapV3Pool is IUniswapV3Pool, NoDelegateCall {
             );
 
             if (exactInput) {
+                // 想要得到或者兑换的资产数量
                 state.amountSpecifiedRemaining -= (step.amountIn + step.feeAmount).toInt256();
                 state.amountCalculated = state.amountCalculated.sub(step.amountOut.toInt256());
             } else {
@@ -683,13 +691,14 @@ contract UniswapV3Pool is IUniswapV3Pool, NoDelegateCall {
             }
 
             // if the protocol fee is on, calculate how much is owed, decrement feeAmount, and increment protocolFee
+            // 开发者收取的服务费计算
             if (cache.feeProtocol > 0) {
                 uint256 delta = step.feeAmount / cache.feeProtocol;
                 step.feeAmount -= delta;
                 state.protocolFee += uint128(delta);
             }
 
-            // update global fee tracker
+            // update global fee tracker 全局手续费增加
             if (state.liquidity > 0)
                 state.feeGrowthGlobalX128 += FullMath.mulDiv(step.feeAmount, FixedPoint128.Q128, state.liquidity);
 
@@ -760,7 +769,7 @@ contract UniswapV3Pool is IUniswapV3Pool, NoDelegateCall {
         // overflow is acceptable, protocol has to withdraw before it hits type(uint128).max fees
         if (zeroForOne) {
             feeGrowthGlobal0X128 = state.feeGrowthGlobalX128;
-            if (state.protocolFee > 0) protocolFees.token0 += state.protocolFee;
+            if (state.protocolFee > 0) protocolFees.token0 += state.protocolFee; //设置服务费
         } else {
             feeGrowthGlobal1X128 = state.feeGrowthGlobalX128;
             if (state.protocolFee > 0) protocolFees.token1 += state.protocolFee;
@@ -846,7 +855,7 @@ contract UniswapV3Pool is IUniswapV3Pool, NoDelegateCall {
         emit SetFeeProtocol(feeProtocolOld % 16, feeProtocolOld >> 4, feeProtocol0, feeProtocol1);
     }
 
-    /// @inheritdoc IUniswapV3PoolOwnerActions
+    /// @inheritdoc IUniswapV3PoolOwnerActions 提取
     function collectProtocol(
         address recipient,
         uint128 amount0Requested,

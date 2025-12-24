@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 pragma solidity >=0.7.0;
 
-/// @title Optimized overflow and underflow safe math operations 
+/// @title Optimized overflow and underflow safe math operations
 ///       优化后的上溢出和下溢安全的数学操作 低Gas
 /// @notice Contains methods for doing math operations that revert on overflow or underflow for minimal gas cost
 library LowGasSafeMath {
@@ -13,7 +13,7 @@ library LowGasSafeMath {
         require((z = x + y) >= x);
     }
 
-    /// @notice Returns x - y, reverts if underflows 减法
+    /// @notice Returns x - y, reverts if underflows 减法（2个uint256）
     /// @param x The minuend
     /// @param y The subtrahend
     /// @return z The difference of x and y
@@ -37,7 +37,7 @@ library LowGasSafeMath {
         require((z = x + y) >= x == (y >= 0));
     }
 
-    /// @notice Returns x - y, reverts if overflows or underflows
+    /// @notice Returns x - y, reverts if overflows or underflows 减法（2个int256）
     /// @param x The minuend
     /// @param y The subtrahend
     /// @return z The difference of x and y

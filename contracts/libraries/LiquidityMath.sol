@@ -4,7 +4,7 @@ pragma solidity >=0.5.0;
 /// @title Math library for liquidity 流动性计算
 library LiquidityMath {
     /// @notice Add a signed liquidity delta to liquidity and revert if it overflows or underflows
-    //  流动性增量添加 防止溢出
+    //  流动性增量（可为负数）添加 防止溢出
     /// @param x The liquidity before change
     /// @param y The delta by which liquidity should be changed
     /// @return z The liquidity delta

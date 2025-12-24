@@ -38,7 +38,7 @@ library Tick {
         bool initialized;
     }
 
-    /// @notice Derives max liquidity per tick from given tick spacing 
+    /// @notice Derives max liquidity per tick from given tick spacing
     //         根据tick spacing得到没2个tick之间最大的流动性
     /// @dev Executed within the pool constructor
     /// @param tickSpacing The amount of required tick separation, realized in multiples of `tickSpacing`
@@ -51,7 +51,7 @@ library Tick {
         return type(uint128).max / numTicks;
     }
 
-    /// @notice Retrieves fee growth data 得到手续费信息
+    /// @notice Retrieves fee growth data 得到价格区间内手续费信息
     /// @param self The mapping containing all tick information for initialized ticks
     /// @param tickLower The lower tick boundary of the position
     /// @param tickUpper The upper tick boundary of the position
@@ -98,7 +98,7 @@ library Tick {
     }
 
     /// @notice Updates a tick and returns true if the tick was flipped from initialized to uninitialized, or vice versa
-    //          更新一个tick并返回true，如果tick从初始化到未初始化，或者从未初始化到初始化
+    //          更新一个tick并返回true，tick从初始化到未初始化，或者从未初始化到初始化
     /// @param self The mapping containing all tick information for initialized ticks
     /// @param tick The tick that will be updated
     /// @param tickCurrent The current tick
@@ -135,6 +135,7 @@ library Tick {
 
         if (liquidityGrossBefore == 0) {
             // by convention, we assume that all growth before a tick was initialized happened _below_ the tick
+            // 初始化tick时，默认认为所有在tick之前的增长都发生在tick的下方 ??
             if (tick <= tickCurrent) {
                 info.feeGrowthOutside0X128 = feeGrowthGlobal0X128;
                 info.feeGrowthOutside1X128 = feeGrowthGlobal1X128;
