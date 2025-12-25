@@ -28,16 +28,18 @@ library SwapMath {
     ) internal pure returns (uint160 sqrtRatioNextX96, uint256 amountIn, uint256 amountOut, uint256 feeAmount) {
         bool zeroForOne = sqrtRatioCurrentX96 >= sqrtRatioTargetX96; // 价格下降，表示用token0兑换token1
         bool exactIn = amountRemaining >= 0;
-
+        //
         if (exactIn) {
-            // 扣除手续费之后的兑换金额
+            // 扣除手续费之后的兑换金额（想要注入的token）
             uint256 amountRemainingLessFee = FullMath.mulDiv(uint256(amountRemaining), 1e6 - feePips, 1e6);
+            // zeroForOne = true 表示价格下降，表示用token0兑换token1,此时注入的是token0
             amountIn = zeroForOne
                 ? SqrtPriceMath.getAmount0Delta(sqrtRatioTargetX96, sqrtRatioCurrentX96, liquidity, true)
                 : SqrtPriceMath.getAmount1Delta(sqrtRatioCurrentX96, sqrtRatioTargetX96, liquidity, true);
-            // amountIn表示在该价格区间内最多能接收的token0，
+            // 在这个价格区间内，不能满足amountRemainingLessFee金额的兑换需求
             if (amountRemainingLessFee >= amountIn) sqrtRatioNextX96 = sqrtRatioTargetX96;
             else
+                //得到兑换amountRemainingLessFee金额之后的价格
                 sqrtRatioNextX96 = SqrtPriceMath.getNextSqrtPriceFromInput(
                     sqrtRatioCurrentX96,
                     liquidity,
@@ -46,10 +48,11 @@ library SwapMath {
                 );
         } else {
             // amountRemaining为负值时，表示想要得到amountRemaining金额的代币，
-            //搭配如果 zeroForOne > 0，则表示想要得到token1，即想要得到amountRemaining金额的token1
+            // 搭配如果 zeroForOne > 0，则表示想要得到token1，即想要得到amountRemaining金额的token1
             amountOut = zeroForOne
                 ? SqrtPriceMath.getAmount1Delta(sqrtRatioTargetX96, sqrtRatioCurrentX96, liquidity, false)
                 : SqrtPriceMath.getAmount0Delta(sqrtRatioCurrentX96, sqrtRatioTargetX96, liquidity, false);
+            // 价格区间内 amountOut：最多能够获得的token1数量，此时表示不能满足获得amountRemaining金额的token1，也就是部分满足
             if (uint256(-amountRemaining) >= amountOut) sqrtRatioNextX96 = sqrtRatioTargetX96;
             else
                 sqrtRatioNextX96 = SqrtPriceMath.getNextSqrtPriceFromOutput(
@@ -59,7 +62,7 @@ library SwapMath {
                     zeroForOne
                 );
         }
-
+        // max = true 表示价格区间，不能满足全部兑换需求，也就是部分满足
         bool max = sqrtRatioTargetX96 == sqrtRatioNextX96;
 
         // get the input/output amounts
@@ -85,11 +88,11 @@ library SwapMath {
         }
 
         if (exactIn && sqrtRatioNextX96 != sqrtRatioTargetX96) {
-            // amountRemaining全部消耗掉
+            // amountRemaining 全部消耗掉
             // we didn't reach the target, so take the remainder of the maximum input as fee
             feeAmount = uint256(amountRemaining) - amountIn;
         } else {
-            // amountRemaining部分消耗掉
+            // amountRemaining 部分消耗掉 只对消耗部分的token0进行手续费计算
             feeAmount = FullMath.mulDivRoundingUp(amountIn, feePips, 1e6 - feePips);
         }
     }

@@ -498,7 +498,8 @@ contract UniswapV3Pool is IUniswapV3Pool, NoDelegateCall {
         emit Mint(msg.sender, recipient, tickLower, tickUpper, amount, amount0, amount1);
     }
 
-    /// @inheritdoc IUniswapV3PoolActions 提取当前应得但未提取的代币数量，移除流动性操作burn方法得到token也会保存在这里 通过该方法提取
+    /// @inheritdoc IUniswapV3PoolActions
+    // 提取当前应得但未提取的代币数量，移除流动性操作burn方法得到token也会保存在这里 通过该方法提取
     function collect(
         address recipient,
         int24 tickLower,
@@ -524,7 +525,8 @@ contract UniswapV3Pool is IUniswapV3Pool, NoDelegateCall {
         emit Collect(msg.sender, recipient, tickLower, tickUpper, amount0, amount1);
     }
 
-    /// @inheritdoc IUniswapV3PoolActions 移除流动性 金额：amount
+    /// @inheritdoc IUniswapV3PoolActions
+    // 移除流动性 金额：amount
     /// @dev noDelegateCall is applied indirectly via _modifyPosition
     function burn(
         int24 tickLower,
@@ -554,7 +556,7 @@ contract UniswapV3Pool is IUniswapV3Pool, NoDelegateCall {
     }
 
     struct SwapCache {
-        // the protocol fee for the input token 开发者收取的服务费
+        // the protocol fee for the input token 开发者收取的服务费的费率
         uint8 feeProtocol;
         // liquidity at the beginning of the swap
         uint128 liquidityStart;
@@ -578,7 +580,8 @@ contract UniswapV3Pool is IUniswapV3Pool, NoDelegateCall {
         uint160 sqrtPriceX96;
         // the tick associated with the current price
         int24 tick;
-        // the global fee growth of the input token 全局手续费
+        // the global fee growth of the input token
+        // 当前交换方向的输入代币的手续费增长值
         uint256 feeGrowthGlobalX128;
         // amount of input token paid as protocol fee 开发者收取的服务费（在手续费中扣除）
         uint128 protocolFee;
@@ -643,12 +646,13 @@ contract UniswapV3Pool is IUniswapV3Pool, NoDelegateCall {
             amountCalculated: 0,
             sqrtPriceX96: slot0Start.sqrtPriceX96,
             tick: slot0Start.tick,
-            feeGrowthGlobalX128: zeroForOne ? feeGrowthGlobal0X128 : feeGrowthGlobal1X128,
+            feeGrowthGlobalX128: zeroForOne ? feeGrowthGlobal0X128 : feeGrowthGlobal1X128, // zeroForOne=true 价格减低 token0注入来兑换token1 feeGrowthGlobal0X128会变化
             protocolFee: 0,
             liquidity: cache.liquidityStart
         });
 
         // continue swapping as long as we haven't used the entire input/output and haven't reached the price limit
+        // 循环进行兑换
         while (state.amountSpecifiedRemaining != 0 && state.sqrtPriceX96 != sqrtPriceLimitX96) {
             StepComputations memory step;
 
@@ -667,7 +671,7 @@ contract UniswapV3Pool is IUniswapV3Pool, NoDelegateCall {
                 step.tickNext = TickMath.MAX_TICK;
             }
 
-            // get the price for the next tick
+            // get the price for the next tick 下个tick对应的价格
             step.sqrtPriceNextX96 = TickMath.getSqrtRatioAtTick(step.tickNext);
 
             // compute values to swap to the target tick, price limit, or point where input/output amount is exhausted
@@ -680,10 +684,11 @@ contract UniswapV3Pool is IUniswapV3Pool, NoDelegateCall {
                 state.amountSpecifiedRemaining,
                 fee
             );
-
+            // exactInput = true （amountSpecified > 0）表示要兑换的资产数量大于0
             if (exactInput) {
-                // 想要得到或者兑换的资产数量
+                // 更新想要得到或者想要兑换的资产数量
                 state.amountSpecifiedRemaining -= (step.amountIn + step.feeAmount).toInt256();
+                // 更新已兑换的金额
                 state.amountCalculated = state.amountCalculated.sub(step.amountOut.toInt256());
             } else {
                 state.amountSpecifiedRemaining += step.amountOut.toInt256();
@@ -694,15 +699,15 @@ contract UniswapV3Pool is IUniswapV3Pool, NoDelegateCall {
             // 开发者收取的服务费计算
             if (cache.feeProtocol > 0) {
                 uint256 delta = step.feeAmount / cache.feeProtocol;
-                step.feeAmount -= delta;
-                state.protocolFee += uint128(delta);
+                step.feeAmount -= delta; //手续费减少
+                state.protocolFee += uint128(delta); // 服务费增加
             }
 
             // update global fee tracker 全局手续费增加
             if (state.liquidity > 0)
                 state.feeGrowthGlobalX128 += FullMath.mulDiv(step.feeAmount, FixedPoint128.Q128, state.liquidity);
 
-            // shift tick if we reached the next price
+            // shift tick if we reached the next price 到达下一个tick了 部分兑换
             if (state.sqrtPriceX96 == step.sqrtPriceNextX96) {
                 // if the tick is initialized, run the tick transition
                 if (step.initialized) {
@@ -719,16 +724,19 @@ contract UniswapV3Pool is IUniswapV3Pool, NoDelegateCall {
                         );
                         cache.computedLatestObservation = true;
                     }
+                    // 获取下一个tick的流动性变化,
+                    // 当价格穿越一个 tick 时，需要更新该 tick 的 feeGrowthOutside 值，但要根据当前的交换方向来确定使用哪个状态的手续费增长值
                     int128 liquidityNet = ticks.cross(
                         step.tickNext,
-                        (zeroForOne ? state.feeGrowthGlobalX128 : feeGrowthGlobal0X128),
-                        (zeroForOne ? feeGrowthGlobal1X128 : state.feeGrowthGlobalX128),
+                        (zeroForOne ? state.feeGrowthGlobalX128 : feeGrowthGlobal0X128), //价格减低时，
+                        (zeroForOne ? feeGrowthGlobal1X128 : state.feeGrowthGlobalX128), //
                         cache.secondsPerLiquidityCumulativeX128,
                         cache.tickCumulative,
                         cache.blockTimestamp
                     );
                     // if we're moving leftward, we interpret liquidityNet as the opposite sign
                     // safe because liquidityNet cannot be type(int128).min
+                    // 向左移动， liquidityNet为负
                     if (zeroForOne) liquidityNet = -liquidityNet;
 
                     state.liquidity = LiquidityMath.addDelta(state.liquidity, liquidityNet);

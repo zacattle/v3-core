@@ -19,7 +19,7 @@ library Tick {
         // 关联当前tick的所有流动性liquidity
         uint128 liquidityGross;
         // amount of net liquidity added (subtracted) when tick is crossed from left to right (right to left),
-        // 跨越当前tick时流动性变化,
+        // 跨越当前tick时流动性变化,左至右增加，右至左减少
         int128 liquidityNet;
         // fee growth per unit of liquidity on the _other_ side of this tick (relative to the current tick)
         // only has relative meaning, not absolute — the value depends on when the tick is initialized
