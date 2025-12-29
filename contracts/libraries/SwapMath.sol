@@ -36,10 +36,11 @@ library SwapMath {
             amountIn = zeroForOne
                 ? SqrtPriceMath.getAmount0Delta(sqrtRatioTargetX96, sqrtRatioCurrentX96, liquidity, true)
                 : SqrtPriceMath.getAmount1Delta(sqrtRatioCurrentX96, sqrtRatioTargetX96, liquidity, true);
-            // 在这个价格区间内，不能满足amountRemainingLessFee金额的兑换需求
+            // 在这个价格区间内，不能满足amountRemainingLessFee金额的兑换需求，也就是说达到sqrtRatioTargetX96价格也只能完成部分兑换
             if (amountRemainingLessFee >= amountIn) sqrtRatioNextX96 = sqrtRatioTargetX96;
             else
-                //得到兑换amountRemainingLessFee金额之后的价格
+                // 可以完成amountRemainingLessFee的全部兑换，得到兑换amountRemainingLessFee金额之后的价格
+                // 也就是说兑换amountRemainingLessFee金额后价格没有达到sqrtRatioTargetX96
                 sqrtRatioNextX96 = SqrtPriceMath.getNextSqrtPriceFromInput(
                     sqrtRatioCurrentX96,
                     liquidity,
@@ -83,6 +84,7 @@ library SwapMath {
         }
 
         // cap the output amount to not exceed the remaining output amount
+        // amountRemaining 为负数，即想要得到的代币金额amountRemaining，如果在价格区间内，满足了全部需求，且未达到价格边界
         if (!exactIn && amountOut > uint256(-amountRemaining)) {
             amountOut = uint256(-amountRemaining);
         }
@@ -92,7 +94,7 @@ library SwapMath {
             // we didn't reach the target, so take the remainder of the maximum input as fee
             feeAmount = uint256(amountRemaining) - amountIn;
         } else {
-            // amountRemaining 部分消耗掉 只对消耗部分的token0进行手续费计算
+            // amountRemaining 部分消耗掉 只对消耗部分的token进行手续费计算
             feeAmount = FullMath.mulDivRoundingUp(amountIn, feePips, 1e6 - feePips);
         }
     }

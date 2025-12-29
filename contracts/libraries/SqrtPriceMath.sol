@@ -152,7 +152,7 @@ library SqrtPriceMath {
     }
 
     /// @notice Gets the amount0 delta between two prices
-    //  根据价格区间和流动性计算token0的增量（要求）
+    //  根据价格区间和流动性计算token0的增量
     /// @dev Calculates liquidity / sqrt(lower) - liquidity / sqrt(upper),
     /// i.e. liquidity * (sqrt(upper) - sqrt(lower)) / (sqrt(upper) * sqrt(lower))
     /// @param sqrtRatioAX96 A sqrt price
