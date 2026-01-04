@@ -33,7 +33,8 @@ interface IUniswapV3Factory {
     /// @return The address of the factory owner
     function owner() external view returns (address);
 
-    /// @notice Returns the tick spacing for a given fee amount, if enabled, or 0 if not enabled 手续费对应的tick间隙，比如：0.05% (500) → tickSpacing 通常为 10
+    /// @notice Returns the tick spacing for a given fee amount, if enabled, or 0 if not enabled
+    /// @notice 手续费对应的tick间隙，比如：0.05% (500) → tickSpacing 通常为 10
     /// @dev A fee amount can never be removed, so this value should be hard coded or cached in the calling context
     /// @param fee The enabled fee, denominated in hundredths of a bip. Returns 0 in case of unenabled fee
     /// @return The tick spacing

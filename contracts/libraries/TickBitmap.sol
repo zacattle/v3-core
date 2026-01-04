@@ -3,14 +3,16 @@ pragma solidity >=0.5.0;
 
 import './BitMath.sol';
 
-/// @title Packed tick initialized state library tick状态信息bitmap
+/// @title Packed tick initialized state library
+/// @title tick状态信息bitmap
 /// @notice Stores a packed mapping of tick index to its initialized state
 /// @dev The mapping uses int16 for keys since ticks are represented as int24 and there are 256 (2^8) values per word.
 library TickBitmap {
-    /// @notice Computes the position in the mapping where the initialized bit for a tick lives
-    /// @param tick The tick for which to compute the position
-    /// @return wordPos The key in the mapping containing the word in which the bit is stored
-    /// @return bitPos The bit position in the word where the flag is stored
+    /// @notice Computes the position in the mapping where the initialized bit for a tick lives 计算tick位置信息
+    /// @notice 计算tick位置信息，使用tick/8得到结果表示所处的word,每个word总有256位标识不同tick状态
+    /// @param tick The tick for which to compute the position 待计算tick
+    /// @return wordPos The key in the mapping containing the word in which the bit is stored tick所处的word(每个word32字节256位)
+    /// @return bitPos The bit position in the word where the flag is stored tick所处word中bit位置
     function position(int24 tick) private pure returns (int16 wordPos, uint8 bitPos) {
         wordPos = int16(tick >> 8);
         bitPos = uint8(tick % 256);

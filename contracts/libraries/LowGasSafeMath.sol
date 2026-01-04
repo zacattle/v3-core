@@ -2,10 +2,10 @@
 pragma solidity >=0.7.0;
 
 /// @title Optimized overflow and underflow safe math operations
-///       优化后的上溢出和下溢安全的数学操作 低Gas
+///       安全的数学操作（检查溢出） 低Gas
 /// @notice Contains methods for doing math operations that revert on overflow or underflow for minimal gas cost
 library LowGasSafeMath {
-    /// @notice Returns x + y, reverts if sum overflows uint256 加法
+    /// @notice Returns x + y, reverts if sum overflows uint256 加法（2个uint256）
     /// @param x The augend
     /// @param y The addend
     /// @return z The sum of x and y
@@ -21,7 +21,7 @@ library LowGasSafeMath {
         require((z = x - y) <= x);
     }
 
-    /// @notice Returns x * y, reverts if overflows
+    /// @notice Returns x * y, reverts if overflows 乘法
     /// @param x The multiplicand
     /// @param y The multiplier
     /// @return z The product of x and y
@@ -29,7 +29,7 @@ library LowGasSafeMath {
         require(x == 0 || (z = x * y) / x == y);
     }
 
-    /// @notice Returns x + y, reverts if overflows or underflows
+    /// @notice Returns x + y, reverts if overflows or underflows 加法（2个int256）
     /// @param x The augend
     /// @param y The addend
     /// @return z The sum of x and y

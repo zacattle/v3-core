@@ -6,6 +6,7 @@ pragma solidity >=0.5.0;
 library BitMath {
     /// @notice Returns the index of the most significant bit of the number,
     ///     where the least significant bit is at index 0 and the most significant bit is at index 255
+    /// @notice 返回uint256数据二进制最高非0位的索引（二进制左侧是低位，即从右向左第一个非0数据的索引）0-255之间
     /// @dev The function satisfies the property:
     ///     x >= 2**mostSignificantBit(x) and x < 2**(mostSignificantBit(x)+1)
     /// @param x the value for which to compute the most significant bit, must be greater than 0
@@ -46,6 +47,7 @@ library BitMath {
 
     /// @notice Returns the index of the least significant bit of the number,
     ///     where the least significant bit is at index 0 and the most significant bit is at index 255
+    /// @notice 返回uint256数据二进制最低非0位的索引（二进制左侧是低位，即从左向右第一个非0数据的索引）0-255之间
     /// @dev The function satisfies the property:
     ///     (x & 2**leastSignificantBit(x)) != 0 and (x & (2**(leastSignificantBit(x)) - 1)) == 0)
     /// @param x the value for which to compute the least significant bit, must be greater than 0
