@@ -38,7 +38,7 @@ interface IUniswapV3PoolState {
     function feeGrowthGlobal0X128() external view returns (uint256);
 
     /// @notice The fee growth as a Q128.128 fees of token1 collected per unit of liquidity for the entire life of the pool
-    /// @notice TQ128.128格式的token1每单位流动性累计费用增长值
+    /// @notice Q128.128格式的token1每单位流动性累计费用增长值
     /// @dev This value can overflow the uint256
     function feeGrowthGlobal1X128() external view returns (uint256);
 
@@ -48,7 +48,7 @@ interface IUniswapV3PoolState {
     function protocolFees() external view returns (uint128 token0, uint128 token1);
 
     /// @notice The currently in range liquidity available to the pool
-    /// @notice 该池当前可用的范围内的流动性，该值与所有分笔成交点的总流动性没有关系
+    /// @notice 该池当前可用的范围内的流动性，所有用户头寸流动性之和
     /// @dev This value has no relationship to the total liquidity across all ticks
     function liquidity() external view returns (uint128);
 

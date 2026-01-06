@@ -73,7 +73,8 @@ library Oracle {
     /// If the index is at the end of the allowable array length (according to cardinality), and the next cardinality
     /// is greater than the current one, cardinality may be increased. This restriction is created to preserve ordering.
     /// @param self The stored oracle array 观察点数组
-    /// @param index The index of the observation that was most recently written to the observations array， -最新写入的观察点索引
+    /// @param index The index of the observation that was most recently written to the observations array，
+    /// @param index 当前最新观察点的物理存储位置，即循环数组中存储最新观察点的实际槽位
     /// @param blockTimestamp The timestamp of the new observation -区块的时间戳
     /// @param tick The active tick at the time of the new observation -新观察点的tick
     /// @param liquidity The total in-range liquidity at the time of the new observation 流动性
@@ -149,8 +150,9 @@ library Oracle {
     /// @param self The stored oracle array 观察点数组
     /// @param time The current block.timestamp 当前区块时间戳
     /// @param target The timestamp at which the reserved observation should be for 查询的时间戳
-    /// @param index The index of the observation that was most recently written to the observations array 最近写入的观察点索引
-    /// @param cardinality The number of populated elements in the oracle array 观察点的数量（）
+    /// @param index The index of the observation that was most recently written to the observations array
+    /// @param index 当前最新观察点的物理存储位置，即循环数组中存储最新观察点的实际槽位 范围 [0, cardinality-1]
+    /// @param cardinality The number of populated elements in the oracle array 实际已初始化的观察点数量
     /// @return beforeOrAt The observation recorded before, or at, the target
     /// @return atOrAfter The observation recorded at, or after, the target
     function binarySearch(
@@ -160,6 +162,12 @@ library Oracle {
         uint16 index,
         uint16 cardinality
     ) private view returns (Observation memory beforeOrAt, Observation memory atOrAfter) {
+        /**
+          index表示最近写入的观察点，由于是循环写入，index的下一个一定是最早写入的观察点
+          二分查找法首次查找需要一个最早写入的观察点和一个最后写入的观察点
+          由于是循环写入，最后写入的观察点真实的index可能会小于最早写入的观察点，在二分查找法中，不合理，此处是把循环数组拉直成一个index值线性增长的数组
+          得到 l 表示拉直后数组的起点，得到 r 表示拉直后数组的终点 来进行二分查找
+         */
         uint256 l = (index + 1) % cardinality; // oldest observation
         uint256 r = l + cardinality - 1; // newest observation
         uint256 i;
@@ -187,17 +195,18 @@ library Oracle {
     }
 
     /// @notice Fetches the observations beforeOrAt and atOrAfter a given target, i.e. where [beforeOrAt, atOrAfter] is satisfied
+    /// @notice 得到指定时间戳的前后观察点
     /// @dev Assumes there is at least 1 initialized observation.
     /// Used by observeSingle() to compute the counterfactual accumulator values as of a given block timestamp.
-    /// @param self The stored oracle array
-    /// @param time The current block.timestamp
-    /// @param target The timestamp at which the reserved observation should be for
-    /// @param tick The active tick at the time of the returned or simulated observation
-    /// @param index The index of the observation that was most recently written to the observations array
-    /// @param liquidity The total pool liquidity at the time of the call
-    /// @param cardinality The number of populated elements in the oracle array
-    /// @return beforeOrAt The observation which occurred at, or before, the given timestamp
-    /// @return atOrAfter The observation which occurred at, or after, the given timestamp
+    /// @param self The stored oracle array 观察点数组
+    /// @param time The current block.timestamp 当前区块的时间戳
+    /// @param target The timestamp at which the reserved observation should be for 搜索的时间戳
+    /// @param tick The active tick at the time of the returned or simulated observation 当前tick
+    /// @param index The index of the observation that was most recently written to the observations array 当前最新观察点的物理存储位置，即循环数组中存储最新观察点的实际槽位 范围 [0, cardinality-1]
+    /// @param liquidity The total pool liquidity at the time of the call 流动性
+    /// @param cardinality The number of populated elements in the oracle array 数组基础
+    /// @return beforeOrAt The observation which occurred at, or before, the given timestamp 小于等于给定时间戳的观察点
+    /// @return atOrAfter The observation which occurred at, or after, the given timestamp   大于等于给定时间戳的观察点
     function getSurroundingObservations(
         Observation[65535] storage self,
         uint32 time,
@@ -207,10 +216,11 @@ library Oracle {
         uint128 liquidity,
         uint16 cardinality
     ) private view returns (Observation memory beforeOrAt, Observation memory atOrAfter) {
-        // optimistically set before to the newest observation
+        // optimistically set before to the newest observation 乐观假设观察点在最新的观察点之前
         beforeOrAt = self[index];
 
         // if the target is chronologically at or after the newest observation, we can early return
+        // 如果给定的时间戳小于等于最新的观察点，则直接返回
         if (lte(time, beforeOrAt.blockTimestamp, target)) {
             if (beforeOrAt.blockTimestamp == target) {
                 // if newest observation equals target, we're in the same block, so we can ignore atOrAfter
@@ -221,11 +231,13 @@ library Oracle {
             }
         }
 
-        // now, set before to the oldest observation
+        // now, set before to the oldest observation 得到最早写入的观察点
         beforeOrAt = self[(index + 1) % cardinality];
+        // 此时，cardinality > 实际已写入的观察点数量时，循环数组的最后一个元素还没有被写入
         if (!beforeOrAt.initialized) beforeOrAt = self[0];
 
         // ensure that the target is chronologically at or after the oldest observation
+        // 校验搜索的时间戳一定要在最早写入的观察点之后
         require(lte(time, beforeOrAt.blockTimestamp, target), 'OLD');
 
         // if we've reached this point, we have to binary search
@@ -233,14 +245,14 @@ library Oracle {
     }
 
     /// @dev Reverts if an observation at or before the desired observation timestamp does not exist.
-    //  用于获取指定时间点的累积值观测数据
+    //  用于获取指定时间之前（那个时间戳）的累积值观测数据，如果secondsAgo = 0 表示返回当前的累积值观测数据
     /// 0 may be passed as `secondsAgo' to return the current cumulative values.
     /// If called with a timestamp falling between two observations, returns the counterfactual accumulator values
     /// at exactly the timestamp between the two observations.
     /// @param self The stored oracle array
-    /// @param time The current block timestamp
+    /// @param time The current block timestamp 当前区块的时间戳
     /// @param secondsAgo The amount of time to look back, in seconds, at which point to return an observation
-    /// @param tick The current tick
+    /// @param tick The current tick 当前tick
     /// @param index The index of the observation that was most recently written to the observations array
     /// @param liquidity The current in-range pool liquidity
     /// @param cardinality The number of populated elements in the oracle array
@@ -256,8 +268,10 @@ library Oracle {
         uint128 liquidity,
         uint16 cardinality
     ) internal view returns (int56 tickCumulative, uint160 secondsPerLiquidityCumulativeX128) {
+        // secondsAgo == 0 表示最新的观察点 因为time表示当前区块的时间戳
         if (secondsAgo == 0) {
             Observation memory last = self[index];
+            //表示最新区块的观察点还没有写入
             if (last.blockTimestamp != time) last = transform(last, time, tick, liquidity);
             return (last.tickCumulative, last.secondsPerLiquidityCumulativeX128);
         }
@@ -281,7 +295,7 @@ library Oracle {
             // we're at the right boundary
             return (atOrAfter.tickCumulative, atOrAfter.secondsPerLiquidityCumulativeX128);
         } else {
-            // we're in the middle
+            // we're in the middle 中间位置 需要计算得到
             uint32 observationTimeDelta = atOrAfter.blockTimestamp - beforeOrAt.blockTimestamp;
             uint32 targetDelta = target - beforeOrAt.blockTimestamp;
             return (
@@ -299,6 +313,7 @@ library Oracle {
     }
 
     /// @notice Returns the accumulator values as of each time seconds ago from the given time in the array of `secondsAgos`
+    /// @notice 用于获取多个指定时间之前（那个时间戳）的累积值观测数据，如果secondsAgo = 0 表示返回当前的累积值观测数据
     /// @dev Reverts if `secondsAgos` > oldest observation
     /// @param self The stored oracle array
     /// @param time The current block.timestamp

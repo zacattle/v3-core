@@ -19,7 +19,7 @@ library Tick {
         // 关联当前tick的所有流动性liquidity
         uint128 liquidityGross;
         // amount of net liquidity added (subtracted) when tick is crossed from left to right (right to left),
-        // 跨越当前tick时流动性变化,左至右增加，右至左减少
+        // 跨越当前tick时流动性变化,存在正负值，程序中通过价格方向手动控制总流动性的增减 查看UniswapV3Pool#swap方法751行
         int128 liquidityNet;
         // fee growth per unit of liquidity on the _other_ side of this tick (relative to the current tick)
         // only has relative meaning, not absolute — the value depends on when the tick is initialized
@@ -52,11 +52,11 @@ library Tick {
     }
 
     /// @notice Retrieves fee growth data 得到价格区间内手续费信息
-    /// @param self The mapping containing all tick information for initialized ticks
-    /// @param tickLower The lower tick boundary of the position
-    /// @param tickUpper The upper tick boundary of the position
-    /// @param tickCurrent The current tick
-    /// @param feeGrowthGlobal0X128 The all-time global fee growth, per unit of liquidity, in token0
+    /// @param self The mapping containing all tick information for initialized ticks tick数组信息
+    /// @param tickLower The lower tick boundary of the position 价格区间低位
+    /// @param tickUpper The upper tick boundary of the position 价格区间高位
+    /// @param tickCurrent The current tick 当前tick
+    /// @param feeGrowthGlobal0X128 The all-time global fee growth, per unit of liquidity, in token0 token0全局手续费累积（左移128位）
     /// @param feeGrowthGlobal1X128 The all-time global fee growth, per unit of liquidity, in token1
     /// @return feeGrowthInside0X128 The all-time fee growth in token0, per unit of liquidity, inside the position's tick boundaries
     /// @return feeGrowthInside1X128 The all-time fee growth in token1, per unit of liquidity, inside the position's tick boundaries
@@ -135,13 +135,13 @@ library Tick {
 
         if (liquidityGrossBefore == 0) {
             // by convention, we assume that all growth before a tick was initialized happened _below_ the tick
-            // 初始化tick时，默认认为所有在tick之前的增长都发生在tick的下方 ??
+            // 初始化tick时，默认认为所有在tick初始化之前的增长都发生在tick的下方
             if (tick <= tickCurrent) {
                 info.feeGrowthOutside0X128 = feeGrowthGlobal0X128;
                 info.feeGrowthOutside1X128 = feeGrowthGlobal1X128;
                 info.secondsPerLiquidityOutsideX128 = secondsPerLiquidityCumulativeX128;
                 info.tickCumulativeOutside = tickCumulative;
-                info.secondsOutside = time;
+                info.secondsOutside = time; //区块的时间戳
             }
             info.initialized = true;
         }
@@ -149,6 +149,8 @@ library Tick {
         info.liquidityGross = liquidityGrossAfter;
 
         // when the lower (upper) tick is crossed left to right (right to left), liquidity must be added (removed)
+        // 价格升高（tick从左向右移动），跨过价格区间低位时，流动性增加，跨过价格区间高位时，流动性减少
+        // 价格降低（tick从右向左移动），跨过价格区间低位时，流动性减少，跨过价格区间高位时，流动性增加
         info.liquidityNet = upper
             ? int256(info.liquidityNet).sub(liquidityDelta).toInt128()
             : int256(info.liquidityNet).add(liquidityDelta).toInt128();
@@ -162,9 +164,9 @@ library Tick {
     }
 
     /// @notice Transitions to next tick as needed by price movement
-    //            移动价格时进行tick的转换
+    /// @notice 价格移动时，跨过某个tick时，该tick的数据需要更新
     /// @param self The mapping containing all tick information for initialized ticks
-    /// @param tick The destination tick of the transition
+    /// @param tick The destination tick of the transition 被跨过的tick
     /// @param feeGrowthGlobal0X128 The all-time global fee growth, per unit of liquidity, in token0
     /// @param feeGrowthGlobal1X128 The all-time global fee growth, per unit of liquidity, in token1
     /// @param secondsPerLiquidityCumulativeX128 The current seconds per liquidity

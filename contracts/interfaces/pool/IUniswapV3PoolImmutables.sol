@@ -21,7 +21,7 @@ interface IUniswapV3PoolImmutables {
     function token1() external view returns (address);
 
     /// @notice The pool's fee in hundredths of a bip, i.e. 1e-6
-    /// @notice 手续费 以基点的百分比形式表示的池费用，比如：1e-6，1 基点 = 0.01% = 0.0001 此处表示为基点的千分之一形式，即0.01%/1000 = 0.0000001 = 1e-6 为1个基点
+    /// @notice 手续费 以基点的百分比形式表示的池费用，比如：1e-6，1 基点 = 0.01% = 0.0001 此处表示为基点的千分之一形式，即0.01%/100 = 0.000001 = 1e-6 为1个基点
     /// @return The fee
     function fee() external view returns (uint24);
 

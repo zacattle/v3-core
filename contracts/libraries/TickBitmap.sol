@@ -19,6 +19,7 @@ library TickBitmap {
     }
 
     /// @notice Flips the initialized state for a given tick from false to true, or vice versa
+    /// @notice 翻转tick状态(tick流动性从0到>0时翻转为true,反之翻转为false)
     /// @param self The mapping in which to flip the tick
     /// @param tick The tick to flip
     /// @param tickSpacing The spacing between usable ticks
@@ -31,6 +32,7 @@ library TickBitmap {
 
     /// @notice Returns the next initialized tick contained in the same word (or adjacent word) as the tick that is either
     /// to the left (less than or equal to) or right (greater than) of the given tick
+    /// @notice 得到在同一个word中的下一个已经初始化的tick，
     /// @param self The mapping in which to compute the next initialized tick
     /// @param tick The starting tick
     /// @param tickSpacing The spacing between usable ticks
@@ -47,16 +49,17 @@ library TickBitmap {
         if (tick < 0 && tick % tickSpacing != 0) compressed--; // round towards negative infinity
 
         if (lte) {
-            // lte = true 价格降低方向
+            // lte = true 价格降低方向 bitPos = [0,255]
             (int16 wordPos, uint8 bitPos) = position(compressed);
             // all the 1s at or to the right of the current bitPos
+            // 掩码 2^{bitPos+1} - 1
             uint256 mask = (1 << bitPos) - 1 + (1 << bitPos);
             uint256 masked = self[wordPos] & mask;
 
             // if there are no initialized ticks to the right of or at the current tick, return rightmost in the word
             initialized = masked != 0;
             // overflow/underflow is possible, but prevented externally by limiting both tickSpacing and tick
-            // BitMath.mostSignificantBit(masked)：最近的已初始化的tick位置
+            // BitMath.mostSignificantBit(masked)：得到最近的已初始化的tick位置， 每个word中右侧bit位置的tick价格高于左侧
             next = initialized
                 ? (compressed - int24(bitPos - BitMath.mostSignificantBit(masked))) * tickSpacing
                 : (compressed - int24(bitPos)) * tickSpacing;

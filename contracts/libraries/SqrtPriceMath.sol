@@ -8,13 +8,14 @@ import './FullMath.sol';
 import './UnsafeMath.sol';
 import './FixedPoint96.sol';
 
-/// @title Functions based on Q64.96 sqrt price and liquidity 表示Q64.96格式的平方根价格和流动性操作库
+/// @title Functions based on Q64.96 sqrt price and liquidity
+/// 表示Q64.96格式的平方根价格和流动性操作库
 /// @notice Contains the math that uses square root of price as a Q64.96 and liquidity to compute deltas
 library SqrtPriceMath {
     using LowGasSafeMath for uint256;
     using SafeCast for uint256;
 
-    /// @notice Gets the next sqrt price given a delta of token0 
+    /// @notice Gets the next sqrt price given a delta of token0
     // -根据给定的token0增量来获取添加增量之后的价格，总是向上舍入
     // 总是向上舍入 因为价格上涨时（用token1兑换token0），需要移动价格足够远，以获得期望的输出量token1 反之亦然
     // 公式：P₁ = P₀ * L / (L + Δx * sqrt(P₀))
@@ -39,7 +40,8 @@ library SqrtPriceMath {
         //除以2^96
         uint256 numerator1 = uint256(liquidity) << FixedPoint96.RESOLUTION;
 
-        if (add) {//token0增加，价格下降
+        if (add) {
+            //token0增加，价格下降
             uint256 product;
             //没有上溢的情况下
             if ((product = amount * sqrtPX96) / amount == sqrtPX96) {
@@ -81,21 +83,19 @@ library SqrtPriceMath {
         // if we're adding (subtracting), rounding down requires rounding the quotient down (up)
         // in both cases, avoid a mulDiv for most inputs
         if (add) {
-            uint256 quotient =
-                (
-                    amount <= type(uint160).max
-                        ? (amount << FixedPoint96.RESOLUTION) / liquidity
-                        : FullMath.mulDiv(amount, FixedPoint96.Q96, liquidity)
-                );
+            uint256 quotient = (
+                amount <= type(uint160).max
+                    ? (amount << FixedPoint96.RESOLUTION) / liquidity
+                    : FullMath.mulDiv(amount, FixedPoint96.Q96, liquidity)
+            );
 
             return uint256(sqrtPX96).add(quotient).toUint160();
         } else {
-            uint256 quotient =
-                (
-                    amount <= type(uint160).max
-                        ? UnsafeMath.divRoundingUp(amount << FixedPoint96.RESOLUTION, liquidity)
-                        : FullMath.mulDivRoundingUp(amount, FixedPoint96.Q96, liquidity)
-                );
+            uint256 quotient = (
+                amount <= type(uint160).max
+                    ? UnsafeMath.divRoundingUp(amount << FixedPoint96.RESOLUTION, liquidity)
+                    : FullMath.mulDivRoundingUp(amount, FixedPoint96.Q96, liquidity)
+            );
 
             require(sqrtPX96 > quotient);
             // always fits 160 bits
@@ -157,8 +157,8 @@ library SqrtPriceMath {
     /// i.e. liquidity * (sqrt(upper) - sqrt(lower)) / (sqrt(upper) * sqrt(lower))
     /// @param sqrtRatioAX96 A sqrt price
     /// @param sqrtRatioBX96 Another sqrt price
-    /// @param liquidity The amount of usable liquidity
-    /// @param roundUp Whether to round the amount up or down
+    /// @param liquidity The amount of usable liquidity 流动性金额
+    /// @param roundUp Whether to round the amount up or down 向上取整
     /// @return amount0 Amount of token0 required to cover a position of size liquidity between the two passed prices
     function getAmount0Delta(
         uint160 sqrtRatioAX96,

@@ -7,7 +7,7 @@ pragma solidity >=0.5.0;
 /// blockchain. The functions here may have variable gas costs.
 interface IUniswapV3PoolDerivedState {
     /// @notice Returns the cumulative tick and liquidity as of each timestamp `secondsAgo` from the current block timestamp
-    /// @notice 返回累计的tick和流动性，根据不同的距离当前块的时间戳secondsAgo之前的数据
+    /// @notice 返回累计的tick和和每流动性秒数 数组，根据不同的距离当前块的时间戳secondsAgo之前的数据
     /// @dev To get a time weighted average tick or liquidity-in-range, you must call this with two values, one representing
     /// @dev To get a time weighted average tick or liquidity-in-range, you must call this with two values, one representing
     /// the beginning of the period and another for the end of the period. E.g., to get the last hour time-weighted average tick,
@@ -23,6 +23,7 @@ interface IUniswapV3PoolDerivedState {
     ) external view returns (int56[] memory tickCumulatives, uint160[] memory secondsPerLiquidityCumulativeX128s);
 
     /// @notice Returns a snapshot of the tick cumulative, seconds per liquidity and seconds inside a tick range
+    /// @notice 返回价格区间内累计的tick和每流动性秒数
     /// @dev Snapshots must only be compared to other snapshots, taken over a period for which a position existed.
     /// I.e., snapshots cannot be compared if a position is not held for the entire period between when the first
     /// snapshot is taken and the second snapshot is taken.
