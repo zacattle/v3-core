@@ -875,7 +875,7 @@ contract UniswapV3Pool is IUniswapV3Pool, NoDelegateCall {
         emit SetFeeProtocol(feeProtocolOld % 16, feeProtocolOld >> 4, feeProtocol0, feeProtocol1);
     }
 
-    /// @inheritdoc IUniswapV3PoolOwnerActions 提取
+    /// @inheritdoc IUniswapV3PoolOwnerActions 提取服务费
     function collectProtocol(
         address recipient,
         uint128 amount0Requested,
